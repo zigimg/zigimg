@@ -68,6 +68,10 @@ pub const ReadError = Error ||
     io.ReadStream.Error ||
     error{ EndOfStream, StreamTooLong, InvalidData };
 
+pub const FileReadError = ReadError || std.Io.File.OpenError;
+
+pub const RawPixelsError = Error || std.mem.Allocator.Error;
+
 pub const WriteError = Error ||
     std.mem.Allocator.Error ||
     io.ReadStream.Error ||
@@ -151,7 +155,7 @@ pub fn deinit(self: *Image, allocator: std.mem.Allocator) void {
 }
 
 /// Detect which image format is used by the file path
-pub fn detectFormatFromFilePath(io_instance: std.Io, file_path: []const u8, read_buffer: []u8) !Format {
+pub fn detectFormatFromFilePath(io_instance: std.Io, file_path: []const u8, read_buffer: []u8) FileReadError!Format {
     var file = try std.Io.Dir.cwd().openFile(io_instance, file_path, .{});
     defer file.close(io_instance);
 
@@ -159,19 +163,19 @@ pub fn detectFormatFromFilePath(io_instance: std.Io, file_path: []const u8, read
 }
 
 /// Detect which image format is used by the file
-pub fn detectFormatFromFile(io_instance: std.Io, file: std.Io.File, read_buffer: []u8) !Format {
+pub fn detectFormatFromFile(io_instance: std.Io, file: std.Io.File, read_buffer: []u8) ReadError!Format {
     var read_stream = io.ReadStream.initFile(io_instance, file, read_buffer);
     return internalDetectFormat(&read_stream);
 }
 
 /// Detect which image format is used by the memory buffer
-pub fn detectFormatFromMemory(buffer: []const u8) !Format {
+pub fn detectFormatFromMemory(buffer: []const u8) ReadError!Format {
     var read_stream = io.ReadStream.initMemory(buffer);
     return internalDetectFormat(&read_stream);
 }
 
 /// Load an image from a file path
-pub fn fromFilePath(allocator: std.mem.Allocator, io_instance: std.Io, file_path: []const u8, read_buffer: []u8) !Image {
+pub fn fromFilePath(allocator: std.mem.Allocator, io_instance: std.Io, file_path: []const u8, read_buffer: []u8) FileReadError!Image {
     var file = try std.Io.Dir.cwd().openFile(io_instance, file_path, .{});
     defer file.close(io_instance);
 
@@ -179,13 +183,13 @@ pub fn fromFilePath(allocator: std.mem.Allocator, io_instance: std.Io, file_path
 }
 
 /// Load an image from a standard library std.fs.File
-pub fn fromFile(allocator: std.mem.Allocator, io_instance: std.Io, file: std.Io.File, read_buffer: []u8) !Image {
+pub fn fromFile(allocator: std.mem.Allocator, io_instance: std.Io, file: std.Io.File, read_buffer: []u8) ReadError!Image {
     var read_stream = io.ReadStream.initFile(io_instance, file, read_buffer);
     return internalRead(allocator, &read_stream);
 }
 
 /// Load an image from a memory buffer
-pub fn fromMemory(allocator: std.mem.Allocator, buffer: []const u8) !Image {
+pub fn fromMemory(allocator: std.mem.Allocator, buffer: []const u8) ReadError!Image {
     var read_stream = io.ReadStream.initMemory(buffer);
     return internalRead(allocator, &read_stream);
 }
@@ -195,7 +199,7 @@ pub fn fromMemory(allocator: std.mem.Allocator, buffer: []const u8) !Image {
 /// around the raw bytes.
 ///
 /// Use fromRawPixels() to take a copy of the pixel data.
-pub fn fromRawPixelsOwned(width: usize, height: usize, pixels: []const u8, pixel_format: PixelFormat) !Image {
+pub fn fromRawPixelsOwned(width: usize, height: usize, pixels: []const u8, pixel_format: PixelFormat) Error!Image {
     return .{
         .width = width,
         .height = height,
@@ -205,7 +209,7 @@ pub fn fromRawPixelsOwned(width: usize, height: usize, pixels: []const u8, pixel
 
 /// Create an Image from a raw memory stream and create a copy of it.
 /// The resulting Image will own the pixel data.
-pub fn fromRawPixels(allocator: std.mem.Allocator, width: usize, height: usize, pixels: []const u8, pixel_format: PixelFormat) !Image {
+pub fn fromRawPixels(allocator: std.mem.Allocator, width: usize, height: usize, pixels: []const u8, pixel_format: PixelFormat) RawPixelsError!Image {
     return .{
         .width = width,
         .height = height,
@@ -214,7 +218,7 @@ pub fn fromRawPixels(allocator: std.mem.Allocator, width: usize, height: usize, 
 }
 
 /// Create a pixel surface from scratch
-pub fn create(allocator: std.mem.Allocator, width: usize, height: usize, pixel_format: PixelFormat) !Image {
+pub fn create(allocator: std.mem.Allocator, width: usize, height: usize, pixel_format: PixelFormat) std.mem.Allocator.Error!Image {
     const result = Image{
         .width = width,
         .height = height,
@@ -225,7 +229,7 @@ pub fn create(allocator: std.mem.Allocator, width: usize, height: usize, pixel_f
 }
 
 /// Return a duplicate copy of the current image
-pub fn dupe(self: Image, allocator: std.mem.Allocator) !Image {
+pub fn dupe(self: Image, allocator: std.mem.Allocator) std.mem.Allocator.Error!Image {
     var result: Image = .{
         .width = self.width,
         .height = self.height,
@@ -363,7 +367,7 @@ pub fn iterator(self: *const Image) color.PixelStorageIterator {
     return color.PixelStorageIterator.init(&self.pixels);
 }
 
-fn internalDetectFormat(read_stream: *io.ReadStream) !Format {
+fn internalDetectFormat(read_stream: *io.ReadStream) ReadError!Format {
     for (all_interface_funcs, 0..) |intefaceFn, format_index| {
         const formatInterface = intefaceFn();
 
@@ -376,7 +380,7 @@ fn internalDetectFormat(read_stream: *io.ReadStream) !Format {
     return Error.Unsupported;
 }
 
-fn internalRead(allocator: std.mem.Allocator, read_stream: *io.ReadStream) !Image {
+fn internalRead(allocator: std.mem.Allocator, read_stream: *io.ReadStream) ReadError!Image {
     const format_interface = try findImageInterfaceFromStream(read_stream);
 
     return try format_interface.readImage(allocator, read_stream);
@@ -385,12 +389,12 @@ fn internalRead(allocator: std.mem.Allocator, read_stream: *io.ReadStream) !Imag
 fn internalWrite(self: Image, allocator: std.mem.Allocator, write_stream: *io.WriteStream, encoder_options: EncoderOptions) WriteError!void {
     const image_format = std.meta.activeTag(encoder_options);
 
-    var format_interface = try findImageInterfaceFromImageFormat(image_format);
+    const format_interface = findImageInterfaceFromImageFormat(image_format);
 
     try format_interface.writeImage(allocator, write_stream, self, encoder_options);
 }
 
-fn findImageInterfaceFromStream(read_stream: *io.ReadStream) !FormatInterface {
+fn findImageInterfaceFromStream(read_stream: *io.ReadStream) ReadError!FormatInterface {
     for (all_interface_funcs) |intefaceFn| {
         const formatInterface = intefaceFn();
 
@@ -403,6 +407,6 @@ fn findImageInterfaceFromStream(read_stream: *io.ReadStream) !FormatInterface {
     return Error.Unsupported;
 }
 
-fn findImageInterfaceFromImageFormat(image_format: Format) !FormatInterface {
+fn findImageInterfaceFromImageFormat(image_format: Format) FormatInterface {
     return all_interface_funcs[@backingInt(image_format)]();
 }

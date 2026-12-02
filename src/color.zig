@@ -723,11 +723,11 @@ pub fn IndexedStorage(comptime T: type) type {
 
         const Self = @This();
 
-        pub fn init(allocator: Allocator, pixel_count: usize) !Self {
+        pub fn init(allocator: Allocator, pixel_count: usize) Allocator.Error!Self {
             return initPaletteSize(allocator, pixel_count, PaletteSize);
         }
 
-        pub fn initPaletteSize(allocator: Allocator, pixel_count: usize, palette_size: usize) !Self {
+        pub fn initPaletteSize(allocator: Allocator, pixel_count: usize, palette_size: usize) Allocator.Error!Self {
             std.debug.assert(palette_size <= PaletteSize);
 
             // Allocate the full capacity of the palette but reduce its length to the requested size
@@ -954,7 +954,7 @@ pub const PixelStorage = union(PixelFormat) {
     rgba64: []Rgba64,
     float32: []Colorf32,
 
-    pub fn init(allocator: Allocator, format: PixelFormat, pixel_count: usize) !PixelStorage {
+    pub fn init(allocator: Allocator, format: PixelFormat, pixel_count: usize) Allocator.Error!PixelStorage {
         return switch (format) {
             .invalid => {
                 return .{
@@ -1099,7 +1099,7 @@ pub const PixelStorage = union(PixelFormat) {
         };
     }
 
-    pub fn initRawPixels(pixels: []const u8, pixel_format: PixelFormat) !PixelStorage {
+    pub fn initRawPixels(pixels: []const u8, pixel_format: PixelFormat) error{Unsupported}!PixelStorage {
         return switch (pixel_format) {
             .grayscale1 => {
                 return .{

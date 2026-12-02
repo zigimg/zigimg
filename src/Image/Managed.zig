@@ -5,6 +5,8 @@ const PixelFormat = @import("../pixel_format.zig").PixelFormat;
 
 pub const Error = Image.Error;
 pub const ReadError = Image.ReadError;
+pub const FileReadError = Image.FileReadError;
+pub const RawPixelsError = Image.RawPixelsError;
 pub const WriteError = Image.WriteError;
 pub const ConvertError = Image.ConvertError;
 pub const Format = Image.Format;
@@ -37,38 +39,38 @@ pub fn deinit(self: *Managed) void {
 }
 
 /// Detect which image format is used by the file path
-pub fn detectFormatFromFilePath(io_instance: std.Io, file_path: []const u8, read_buffer: []u8) !Format {
+pub fn detectFormatFromFilePath(io_instance: std.Io, file_path: []const u8, read_buffer: []u8) FileReadError!Format {
     return Image.detectFormatFromFilePath(io_instance, file_path, read_buffer);
 }
 
 /// Detect which image format is used by the file
-pub fn detectFormatFromFile(io_instance: std.Io, file: std.Io.File, read_buffer: []u8) !Format {
+pub fn detectFormatFromFile(io_instance: std.Io, file: std.Io.File, read_buffer: []u8) ReadError!Format {
     return Image.detectFormatFromFile(io_instance, file, read_buffer);
 }
 
 /// Detect which image format is used by the memory buffer
-pub fn detectFormatFromMemory(buffer: []const u8) !Format {
+pub fn detectFormatFromMemory(buffer: []const u8) ReadError!Format {
     return Image.detectFormatFromMemory(buffer);
 }
 
 /// Load an image from a file path
-pub fn fromFilePath(allocator: std.mem.Allocator, io_instance: std.Io, file_path: []const u8, read_buffer: []u8) !Managed {
+pub fn fromFilePath(allocator: std.mem.Allocator, io_instance: std.Io, file_path: []const u8, read_buffer: []u8) FileReadError!Managed {
     return (try Image.fromFilePath(allocator, io_instance, file_path, read_buffer)).toManaged(allocator);
 }
 
 /// Load an image from a standard library std.Io.File
-pub fn fromFile(allocator: std.mem.Allocator, io_instance: std.Io, file: std.Io.File, read_buffer: []u8) !Managed {
+pub fn fromFile(allocator: std.mem.Allocator, io_instance: std.Io, file: std.Io.File, read_buffer: []u8) ReadError!Managed {
     return (try Image.fromFile(allocator, io_instance, file, read_buffer)).toManaged(allocator);
 }
 
 /// Load an image from a memory buffer
-pub fn fromMemory(allocator: std.mem.Allocator, buffer: []const u8) !Managed {
+pub fn fromMemory(allocator: std.mem.Allocator, buffer: []const u8) ReadError!Managed {
     return (try Image.fromMemory(allocator, buffer)).toManaged(allocator);
 }
 
 /// Create an Image from a raw memory stream and create a copy of it.
 /// The resulting Image will own the pixel data.
-pub fn fromRawPixels(allocator: std.mem.Allocator, width: usize, height: usize, pixels: []const u8, pixel_format: PixelFormat) !Managed {
+pub fn fromRawPixels(allocator: std.mem.Allocator, width: usize, height: usize, pixels: []const u8, pixel_format: PixelFormat) RawPixelsError!Managed {
     return .{
         .allocator = allocator,
         .width = width,
@@ -78,7 +80,7 @@ pub fn fromRawPixels(allocator: std.mem.Allocator, width: usize, height: usize, 
 }
 
 /// Create a pixel surface from scratch
-pub fn create(allocator: std.mem.Allocator, width: usize, height: usize, pixel_format: PixelFormat) !Managed {
+pub fn create(allocator: std.mem.Allocator, width: usize, height: usize, pixel_format: PixelFormat) std.mem.Allocator.Error!Managed {
     const result = Managed{
         .allocator = allocator,
         .width = width,
@@ -89,7 +91,7 @@ pub fn create(allocator: std.mem.Allocator, width: usize, height: usize, pixel_f
     return result;
 }
 
-pub fn dupe(self: Managed) !Managed {
+pub fn dupe(self: Managed) std.mem.Allocator.Error!Managed {
     const unmanaged_image = try self.toUnmanaged().dupe(self.allocator);
 
     return .{

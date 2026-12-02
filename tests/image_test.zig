@@ -820,3 +820,29 @@ test "Image.dupe()" {
     try helpers.expectEq(duped_image.animation.frames.items[1].pixels.rgb24[6], Colors(color.Rgb24).Green);
     try helpers.expectEq(duped_image.animation.frames.items[1].pixels.rgb24[7], Colors(color.Rgb24).Red);
 }
+
+test "Image and PixelStorage public APIs declare explicit error sets" {
+    try std.testing.expectEqual(Image.FileReadError!Image.Format, @typeInfo(@TypeOf(Image.detectFormatFromFilePath)).@"fn".return_type.?);
+    try std.testing.expectEqual(Image.ReadError!Image.Format, @typeInfo(@TypeOf(Image.detectFormatFromFile)).@"fn".return_type.?);
+    try std.testing.expectEqual(Image.ReadError!Image.Format, @typeInfo(@TypeOf(Image.detectFormatFromMemory)).@"fn".return_type.?);
+    try std.testing.expectEqual(Image.FileReadError!Image, @typeInfo(@TypeOf(Image.fromFilePath)).@"fn".return_type.?);
+    try std.testing.expectEqual(Image.ReadError!Image, @typeInfo(@TypeOf(Image.fromFile)).@"fn".return_type.?);
+    try std.testing.expectEqual(Image.ReadError!Image, @typeInfo(@TypeOf(Image.fromMemory)).@"fn".return_type.?);
+    try std.testing.expectEqual(Image.Error!Image, @typeInfo(@TypeOf(Image.fromRawPixelsOwned)).@"fn".return_type.?);
+    try std.testing.expectEqual(Image.RawPixelsError!Image, @typeInfo(@TypeOf(Image.fromRawPixels)).@"fn".return_type.?);
+    try std.testing.expectEqual(std.mem.Allocator.Error!Image, @typeInfo(@TypeOf(Image.create)).@"fn".return_type.?);
+    try std.testing.expectEqual(std.mem.Allocator.Error!Image, @typeInfo(@TypeOf(Image.dupe)).@"fn".return_type.?);
+
+    try std.testing.expectEqual(Image.Managed.FileReadError!Image.Format, @typeInfo(@TypeOf(Image.Managed.detectFormatFromFilePath)).@"fn".return_type.?);
+    try std.testing.expectEqual(Image.Managed.ReadError!Image.Format, @typeInfo(@TypeOf(Image.Managed.detectFormatFromFile)).@"fn".return_type.?);
+    try std.testing.expectEqual(Image.Managed.ReadError!Image.Format, @typeInfo(@TypeOf(Image.Managed.detectFormatFromMemory)).@"fn".return_type.?);
+    try std.testing.expectEqual(Image.Managed.FileReadError!Image.Managed, @typeInfo(@TypeOf(Image.Managed.fromFilePath)).@"fn".return_type.?);
+    try std.testing.expectEqual(Image.Managed.ReadError!Image.Managed, @typeInfo(@TypeOf(Image.Managed.fromFile)).@"fn".return_type.?);
+    try std.testing.expectEqual(Image.Managed.ReadError!Image.Managed, @typeInfo(@TypeOf(Image.Managed.fromMemory)).@"fn".return_type.?);
+    try std.testing.expectEqual(Image.Managed.RawPixelsError!Image.Managed, @typeInfo(@TypeOf(Image.Managed.fromRawPixels)).@"fn".return_type.?);
+    try std.testing.expectEqual(std.mem.Allocator.Error!Image.Managed, @typeInfo(@TypeOf(Image.Managed.create)).@"fn".return_type.?);
+    try std.testing.expectEqual(std.mem.Allocator.Error!Image.Managed, @typeInfo(@TypeOf(Image.Managed.dupe)).@"fn".return_type.?);
+
+    try std.testing.expectEqual(std.mem.Allocator.Error!color.PixelStorage, @typeInfo(@TypeOf(color.PixelStorage.init)).@"fn".return_type.?);
+    try std.testing.expectEqual(error{Unsupported}!color.PixelStorage, @typeInfo(@TypeOf(color.PixelStorage.initRawPixels)).@"fn".return_type.?);
+}
