@@ -17,6 +17,19 @@ const Scan = @This();
 const JPEG_DEBUG = false;
 const JPEG_VERY_DEBUG = false;
 
+// ITU-T T.81 Table F.1 / F.1.1.5.1: for 8-bit sample precision, quantized DC
+// coefficients lie in the signed 11-bit range [-1024, 1023] (derived from an
+// 8x8 DCT over level-shifted [-128, 127] samples).
+const DC_MIN_8BIT: i32 = -1024;
+const DC_MAX_8BIT: i32 = 1023;
+
+fn checkDcCoefficientRange(value: i64) Image.ReadError!i32 {
+    if (value < DC_MIN_8BIT or value > DC_MAX_8BIT) {
+        return Image.ReadError.InvalidData;
+    }
+    return @intCast(value);
+}
+
 frame: *const Frame,
 reader: HuffmanReader,
 
@@ -193,12 +206,14 @@ fn decodeBlockProgressive(self: *Scan, component: *const ScanComponentSpec, bloc
             const maybe_magnitude = try self.reader.readCode();
             if (maybe_magnitude > 11) return Image.ReadError.InvalidData;
             const diff = try self.reader.readMagnitudeCoded(@intCast(maybe_magnitude));
-            const dc_coefficient = diff + self.prediction_values[component_index];
+            const dc_coefficient = std.math.add(i32, diff, self.prediction_values[component_index]) catch return Image.ReadError.InvalidData;
+            const scaled_dc: i64 = @as(i64, dc_coefficient) << self.approximation_low;
+            block[0] = try checkDcCoefficientRange(scaled_dc);
             self.prediction_values[component_index] = dc_coefficient;
-            block[0] = dc_coefficient << self.approximation_low;
         } else if (self.approximation_high != 0) {
             const bit: u32 = try self.reader.readBits(1);
-            block[0] += @bitCast(bit << self.approximation_low);
+            const refined_dc: i64 = @as(i64, block[0]) + (@as(i64, bit) << self.approximation_low);
+            block[0] = try checkDcCoefficientRange(refined_dc);
         }
     } else if (self.start_of_spectral_selection != 0) {
         self.reader.setHuffmanTable(&self.frame.ac_huffman_tables[component.ac_table_selector].?);
@@ -303,7 +318,7 @@ fn decodeBlockBaseline(self: *Scan, component: *const ScanComponentSpec, block: 
     var maybe_magnitude = try self.reader.readCode();
     if (maybe_magnitude > 11) return Image.ReadError.InvalidData;
     const diff: i32 = try self.reader.readMagnitudeCoded(@intCast(maybe_magnitude));
-    const dc_coefficient = diff + self.prediction_values[component_destination];
+    const dc_coefficient = try checkDcCoefficientRange(@as(i64, diff) + @as(i64, self.prediction_values[component_destination]));
     self.prediction_values[component_destination] = dc_coefficient;
 
     block[0] = dc_coefficient;

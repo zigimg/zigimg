@@ -600,3 +600,189 @@ test "JPEG writer video-001.png corruption test" {
         try std.testing.expect(avg_delta <= max_delta);
     }
 }
+
+fn buildMalformedDcOverflowJpeg(progressive: bool, approx_low: u4, negative: bool) [160]u8 {
+    // Minimal 16x8 single-component (2 DC blocks) JPEG with 1-code DC table (cat 11 -> code 0)
+    // and 1-code AC table (EOB 0x00 -> code 0).
+    // Two consecutive category-11 DC deltas of +2047 (bits: 11111111111) or -2047 (bits: 00000000000)
+    // immediately push the DC coefficient beyond [-1024, 1023].
+    const sof_marker: u8 = if (progressive) 0xC2 else 0xC0;
+    const ss: u8 = 0;
+    const se: u8 = if (progressive) 0 else 63;
+
+    // Bitstream:
+    // Baseline (2 blocks):
+    //   Block 0: DC code '0' (1 bit) + 11-bit diff + AC EOB '0' (1 bit) = 13 bits
+    //   Block 1: DC code '0' (1 bit) + 11-bit diff + AC EOB '0' (1 bit) = 13 bits
+    // Progressive DC scan (2 blocks, no AC):
+    //   Block 0: DC code '0' (1 bit) + 11-bit diff = 12 bits
+    //   Block 1: DC code '0' (1 bit) + 11-bit diff = 12 bits
+    const b0: u8 = if (negative) 0x00 else 0x7F; // 0 + 7 bits of diff
+    const b1: u8 = if (progressive)
+        (if (negative) 0x00 else 0xF7) // 4 bits diff + 0 (blk1 DC code) + 3 bits diff
+    else
+        (if (negative) 0x00 else 0xF3); // 4 bits diff + 0 (EOB) + 0 (blk1 DC code) + 2 bits diff
+    const b2: u8 = if (negative) 0x00 else 0xFF;
+    const b3: u8 = if (negative) 0x00 else 0xF0;
+
+    var buf: [160]u8 = undefined;
+    var i: usize = 0;
+
+    // SOI
+    buf[i] = 0xFF;
+    i += 1;
+    buf[i] = 0xD8;
+    i += 1;
+
+    // DQT (length = 67: 2 + 1 + 64), table 0, 8-bit precision, all 1s
+    buf[i] = 0xFF;
+    i += 1;
+    buf[i] = 0xDB;
+    i += 1;
+    buf[i] = 0x00;
+    i += 1;
+    buf[i] = 67;
+    i += 1;
+    buf[i] = 0x00;
+    i += 1;
+    for (0..64) |_| {
+        buf[i] = 1;
+        i += 1;
+    }
+
+    // SOF0 / SOF2 (length = 11: 2 + 1 + 2 + 2 + 1 + 3), 8-bit, 16x8, 1 component
+    buf[i] = 0xFF;
+    i += 1;
+    buf[i] = sof_marker;
+    i += 1;
+    buf[i] = 0x00;
+    i += 1;
+    buf[i] = 11;
+    i += 1;
+    buf[i] = 8; // sample precision
+    i += 1;
+    buf[i] = 0x00;
+    i += 1;
+    buf[i] = 8; // height = 8
+    i += 1;
+    buf[i] = 0x00;
+    i += 1;
+    buf[i] = 16; // width = 16
+    i += 1;
+    buf[i] = 1; // 1 component
+    i += 1;
+    buf[i] = 1; // id = 1
+    i += 1;
+    buf[i] = 0x11; // 1x1 sampling
+    i += 1;
+    buf[i] = 0; // quant table 0
+    i += 1;
+
+    // DHT DC table 0 (length = 20: 2 + 1 + 16 + 1): 1 code of length 1 -> symbol 11
+    buf[i] = 0xFF;
+    i += 1;
+    buf[i] = 0xC4;
+    i += 1;
+    buf[i] = 0x00;
+    i += 1;
+    buf[i] = 20;
+    i += 1;
+    buf[i] = 0x00; // DC table 0
+    i += 1;
+    buf[i] = 1; // 1 code of bit-length 1
+    i += 1;
+    for (0..15) |_| {
+        buf[i] = 0;
+        i += 1;
+    }
+    buf[i] = 11; // DC magnitude category 11 (+/- 2047)
+    i += 1;
+
+    // DHT AC table 0 (length = 20): 1 code of length 1 -> symbol 0x00 (EOB)
+    buf[i] = 0xFF;
+    i += 1;
+    buf[i] = 0xC4;
+    i += 1;
+    buf[i] = 0x00;
+    i += 1;
+    buf[i] = 20;
+    i += 1;
+    buf[i] = 0x10; // AC table 0
+    i += 1;
+    buf[i] = 1;
+    i += 1;
+    for (0..15) |_| {
+        buf[i] = 0;
+        i += 1;
+    }
+    buf[i] = 0x00; // EOB
+    i += 1;
+
+    // SOS (length = 8: 2 + 1 + 2 + 3)
+    buf[i] = 0xFF;
+    i += 1;
+    buf[i] = 0xDA;
+    i += 1;
+    buf[i] = 0x00;
+    i += 1;
+    buf[i] = 8;
+    i += 1;
+    buf[i] = 1; // 1 component
+    i += 1;
+    buf[i] = 1; // comp id 1
+    i += 1;
+    buf[i] = 0x00; // DC 0, AC 0
+    i += 1;
+    buf[i] = ss;
+    i += 1;
+    buf[i] = se;
+    i += 1;
+    buf[i] = approx_low;
+    i += 1;
+
+    // Entropy-coded data (escape 0xFF as 0xFF 0x00)
+    const raw = [_]u8{ b0, b1, b2, b3 };
+    for (raw) |byte| {
+        buf[i] = byte;
+        i += 1;
+        if (byte == 0xFF) {
+            buf[i] = 0x00;
+            i += 1;
+        }
+    }
+
+    // Pad remaining bytes with EOI
+    buf[i] = 0xFF;
+    i += 1;
+    buf[i] = 0xD9;
+    i += 1;
+    while (i < buf.len) : (i += 1) {
+        buf[i] = 0x00;
+    }
+    return buf;
+}
+
+test "Reject JPEG DC coefficient outside theoretical 8-bit range (issue #332)" {
+    const cases = [_]struct { progressive: bool, approx_low: u4, negative: bool }{
+        .{ .progressive = false, .approx_low = 0, .negative = false },
+        .{ .progressive = false, .approx_low = 0, .negative = true },
+        .{ .progressive = true, .approx_low = 2, .negative = false },
+        .{ .progressive = true, .approx_low = 2, .negative = true },
+    };
+
+    for (cases) |tc| {
+        const bytes = buildMalformedDcOverflowJpeg(tc.progressive, tc.approx_low, tc.negative);
+        var read_stream = zigimg.io.ReadStream.initMemory(&bytes);
+        var jpeg_file = jpeg.JPEG.init(helpers.zigimg_test_allocator);
+        defer jpeg_file.deinit();
+
+        var pixels_opt: ?zigimg.color.PixelStorage = null;
+        defer {
+            if (pixels_opt) |pixels| {
+                pixels.deinit(helpers.zigimg_test_allocator);
+            }
+        }
+
+        try helpers.expectError(jpeg_file.read(&read_stream, &pixels_opt), zigimg.Image.ReadError.InvalidData);
+    }
+}
