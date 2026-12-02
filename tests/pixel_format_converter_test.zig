@@ -1889,6 +1889,48 @@ test "PixelFormatConverter: convert rgba32 to grayscale8" {
     try helpers.expectEq(grayscale8_pixels.grayscale8[8].value, 17);
 }
 
+test "PixelFormatConverter: convert rgb24 to grayscale16" {
+    const rgb24_pixels = try color.PixelStorage.init(helpers.zigimg_test_allocator, .rgb24, 8);
+    defer rgb24_pixels.deinit(helpers.zigimg_test_allocator);
+
+    rgb24_pixels.rgb24[0] = color.Rgb24.from.rgb(255, 0, 0);
+    rgb24_pixels.rgb24[1] = color.Rgb24.from.rgb(0, 255, 0);
+    rgb24_pixels.rgb24[2] = color.Rgb24.from.rgb(0, 0, 255);
+    rgb24_pixels.rgb24[3] = color.Rgb24.from.rgb(255, 0, 255);
+    rgb24_pixels.rgb24[4] = color.Rgb24.from.rgb(255, 255, 0);
+    rgb24_pixels.rgb24[5] = color.Rgb24.from.rgb(0, 255, 255);
+    rgb24_pixels.rgb24[6] = color.Rgb24.from.rgb(255, 255, 255);
+    rgb24_pixels.rgb24[7] = color.Rgb24.from.rgb(0, 0, 0);
+
+    const grayscale16_pixels = try PixelFormatConverter.convert(helpers.zigimg_test_allocator, &rgb24_pixels, .grayscale16);
+    defer grayscale16_pixels.deinit(helpers.zigimg_test_allocator);
+
+    try helpers.expectEq(grayscale16_pixels.grayscale16[0].value, 13926);
+    try helpers.expectEq(grayscale16_pixels.grayscale16[1].value, 46884);
+    try helpers.expectEq(grayscale16_pixels.grayscale16[2].value, 4725);
+    try helpers.expectEq(grayscale16_pixels.grayscale16[3].value, 18651);
+    try helpers.expectEq(grayscale16_pixels.grayscale16[4].value, 60810);
+    try helpers.expectEq(grayscale16_pixels.grayscale16[5].value, 51609);
+    try helpers.expectEq(grayscale16_pixels.grayscale16[6].value, 65535);
+    try helpers.expectEq(grayscale16_pixels.grayscale16[7].value, 0);
+}
+
+test "PixelFormatConverter: convert rgba32 to grayscale16" {
+    const rgba32_pixels = try color.PixelStorage.init(helpers.zigimg_test_allocator, .rgba32, 3);
+    defer rgba32_pixels.deinit(helpers.zigimg_test_allocator);
+
+    rgba32_pixels.rgba32[0] = color.Rgba32.from.rgb(255, 255, 255);
+    rgba32_pixels.rgba32[1] = color.Rgba32.from.rgb(0, 0, 0);
+    rgba32_pixels.rgba32[2] = color.Rgba32.from.rgba(51, 25, 204, 102);
+
+    const grayscale16_pixels = try PixelFormatConverter.convert(helpers.zigimg_test_allocator, &rgba32_pixels, .grayscale16);
+    defer grayscale16_pixels.deinit(helpers.zigimg_test_allocator);
+
+    try helpers.expectEq(grayscale16_pixels.grayscale16[0].value, 65535);
+    try helpers.expectEq(grayscale16_pixels.grayscale16[1].value, 0);
+    try helpers.expectEq(grayscale16_pixels.grayscale16[2].value, 4465);
+}
+
 test "PixelFormatConverter: convert float32 to indexed16" {
     const float32_pixels = try color.PixelStorage.init(helpers.zigimg_test_allocator, .float32, 32 * 8);
     defer float32_pixels.deinit(helpers.zigimg_test_allocator);
