@@ -19,6 +19,7 @@ const SupportedFormats = struct {
     pub const bmp = if (enabled_formats.bmp) formats.bmp.BMP else {};
     pub const farbfeld = if (enabled_formats.farbfeld) formats.farbfeld.Farbfeld else {};
     pub const gif = if (enabled_formats.gif) formats.gif.GIF else {};
+    pub const hdr = if (enabled_formats.hdr) formats.hdr.HDR else {};
     pub const iff = if (enabled_formats.iff) formats.iff.IFF else {};
     pub const jpeg = if (enabled_formats.jpeg) formats.jpeg.JPEG else {};
     pub const pam = if (enabled_formats.pam) formats.pam.PAM else {};
@@ -43,6 +44,7 @@ pub const EncoderOptions = union(Format) {
     bmp: if (enabled_formats.bmp) SupportedFormats.bmp.EncoderOptions else void,
     farbfeld: void,
     gif: if (enabled_formats.gif) SupportedFormats.gif.EncoderOptions else void,
+    hdr: if (enabled_formats.hdr) SupportedFormats.hdr.EncoderOptions else void,
     iff: void,
     jpeg: if (enabled_formats.jpeg) SupportedFormats.jpeg.EncoderOptions else void,
     pam: if (enabled_formats.pam) SupportedFormats.pam.EncoderOptions else void,

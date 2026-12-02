@@ -43,6 +43,7 @@ fn getEnabledFormatOptions(b: *std.Build) *std.Build.Step.Options {
     const enable_bmp = b.option(bool, "bmp", "Enable BMP support (default: true)") orelse !default_disable_formats;
     const enable_farbfeld = b.option(bool, "farbfeld", "Enable Farbfeld support (default: true)") orelse !default_disable_formats;
     const enable_gif = b.option(bool, "gif", "Enable GIF support (default: true)") orelse !default_disable_formats;
+    const enable_hdr = b.option(bool, "hdr", "Enable Radiance HDR support (default: true)") orelse !default_disable_formats;
     const enable_iff = b.option(bool, "iff", "Enable IFF support (default: true)") orelse !default_disable_formats;
     const enable_jpeg = b.option(bool, "jpeg", "Enable JPEG support (default: true)") orelse !default_disable_formats;
     const enable_pam = b.option(bool, "pam", "Enable PAM support (default: true)") orelse !default_disable_formats;
@@ -63,6 +64,7 @@ fn getEnabledFormatOptions(b: *std.Build) *std.Build.Step.Options {
     enabled_format_options.addOption(bool, "bmp", enable_bmp);
     enabled_format_options.addOption(bool, "farbfeld", enable_farbfeld);
     enabled_format_options.addOption(bool, "gif", enable_gif);
+    enabled_format_options.addOption(bool, "hdr", enable_hdr);
     enabled_format_options.addOption(bool, "iff", enable_iff);
     enabled_format_options.addOption(bool, "jpeg", enable_jpeg);
     enabled_format_options.addOption(bool, "pam", enable_pam);

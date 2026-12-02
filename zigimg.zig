@@ -27,6 +27,7 @@ test {
     _ = @import("tests/io_test.zig");
     _ = @import("tests/formats/bmp_test.zig");
     _ = @import("tests/formats/gif_test.zig");
+    _ = @import("tests/formats/hdr_test.zig");
     _ = @import("tests/formats/iff_test.zig");
     _ = @import("tests/formats/jpeg_test.zig");
     _ = @import("tests/formats/jpeg_overflow_test.zig");
