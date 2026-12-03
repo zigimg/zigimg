@@ -465,6 +465,18 @@ test "JPEG writer basic encoding" {
     try std.testing.expect(encoded.len > 0);
 }
 
+test "JPEG writer returns Unsupported for other pixel formats without auto_convert" {
+    var img = try Image.create(helpers.zigimg_test_allocator, 4, 4, .rgba32);
+    defer img.deinit(helpers.zigimg_test_allocator);
+    @memset(img.pixels.rgba32, color.Rgba32.from.rgba(10, 20, 30, 255));
+
+    var buffer: [1 << 12]u8 = undefined;
+    try std.testing.expectError(
+        Image.WriteError.Unsupported,
+        img.writeToMemory(helpers.zigimg_test_allocator, &buffer, .{ .jpeg = .{} }),
+    );
+}
+
 // Helper function to encode to memory
 fn encodeToMemory(img: *const Image, quality: u8) ![]u8 {
     // Use a fixed buffer instead of arena to avoid memory issues
