@@ -253,6 +253,11 @@ pub const JPEG = struct {
             else => .rgb24,
         };
 
+        // The encoder only writes grayscale8 and rgb24
+        if (!jpeg_options.auto_convert and target_format != current_format) {
+            return Image.WriteError.Unsupported;
+        }
+
         // Convert format if needed
         if (jpeg_options.auto_convert and target_format != current_format) {
             converted_image.pixels = PixelFormatConverter.convert(allocator, &image.pixels, target_format) catch |err| {
