@@ -573,6 +573,9 @@ pub const PCX = struct {
                     const rgb24_color = color.Rgb24.from.u32Rgba(current_entry.to.u32Rgba());
                     try writer.writeStruct(rgb24_color, .little);
                 }
+                // Readers expect all 256 entries at the end of the file
+                const missing_entries: usize = 256 - @min(pixels.indexed8.palette.len, 256);
+                try writer.splatByteAll(0, missing_entries * 3);
             },
             .rgb24 => |data| {
                 try self.writeRgb24(writer, data);
