@@ -1198,3 +1198,46 @@ test "GIF writer roundtrip test suite" {
         }
     }
 }
+
+test "GIF writer writes a complete file" {
+    const allocator = helpers.zigimg_test_allocator;
+    const image_file_name = "zigimg_gif_write_test.gif";
+
+    var image = zigimg.Image{
+        .width = 2,
+        .height = 2,
+        .pixels = try zigimg.color.PixelStorage.init(allocator, .indexed8, 4),
+    };
+    defer image.deinit(allocator);
+
+    image.pixels.resizePalette(2);
+    image.pixels.indexed8.palette[0] = .{ .r = 255, .g = 0, .b = 0, .a = 255 };
+    image.pixels.indexed8.palette[1] = .{ .r = 0, .g = 0, .b = 255, .a = 255 };
+    @memcpy(image.pixels.indexed8.indices, &[_]u8{ 0, 1, 1, 0 });
+
+    var write_buffer: [zigimg.io.DEFAULT_BUFFER_SIZE]u8 = undefined;
+    try image.writeToFilePath(allocator, test_io, image_file_name, write_buffer[0..], .{ .gif = .{} });
+
+    defer {
+        std.Io.Dir.cwd().deleteFile(test_io, image_file_name) catch unreachable;
+    }
+
+    var read_buffer: [zigimg.io.DEFAULT_BUFFER_SIZE]u8 = undefined;
+    var read_image = try zigimg.Image.fromFilePath(allocator, test_io, image_file_name, read_buffer[0..]);
+    defer read_image.deinit(allocator);
+
+    try helpers.expectEq(read_image.width, 2);
+    try helpers.expectEq(read_image.height, 2);
+
+    try std.testing.expect(read_image.pixels == .indexed1);
+    const indexed = read_image.pixels.indexed1;
+    const expected_colors = [_]zigimg.color.Rgba32{
+        .{ .r = 255, .g = 0, .b = 0, .a = 255 },
+        .{ .r = 0, .g = 0, .b = 255, .a = 255 },
+        .{ .r = 0, .g = 0, .b = 255, .a = 255 },
+        .{ .r = 255, .g = 0, .b = 0, .a = 255 },
+    };
+    for (expected_colors, indexed.indices) |expected, index| {
+        try helpers.expectEq(indexed.palette[index], expected);
+    }
+}

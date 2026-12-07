@@ -328,6 +328,8 @@ pub const GIF = struct {
         }
 
         try writeTrailer(writer);
+
+        try write_stream.flush();
     }
 
     fn selectedLoopCount(override_loop_count: ?i32, animation_loop_count: i32) i32 {
@@ -1222,6 +1224,8 @@ pub const GIF = struct {
         }
 
         try writeTrailer(writer);
+
+        try write_stream.flush();
     }
 
     fn writeHeader(writer: *std.Io.Writer, width: usize, height: usize, pixels: *const color.PixelStorage, loop_count: i32) Image.WriteError!void {
