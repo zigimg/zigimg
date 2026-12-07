@@ -510,6 +510,45 @@ test "Write PCX indexed 8 (even width)" {
     }
 }
 
+test "Write PCX indexed8 with less than 256 palette entries" {
+    const allocator = helpers.zigimg_test_allocator;
+    const width: usize = 8;
+    const height: usize = 4;
+
+    var image = zigimg.Image{
+        .width = width,
+        .height = height,
+        .pixels = try zigimg.color.PixelStorage.init(allocator, .indexed8, width * height),
+    };
+    defer image.deinit(allocator);
+
+    image.pixels.resizePalette(16);
+    for (image.pixels.indexed8.palette, 0..) |*entry, i| {
+        const v: u8 = @intCast(i * 17);
+        entry.* = .{ .r = v, .g = 255 - v, .b = v, .a = 255 };
+    }
+    for (image.pixels.indexed8.indices, 0..) |*index, i| {
+        index.* = @intCast(i % 16);
+    }
+
+    var write_buffer: [4096]u8 = undefined;
+    var write_stream = zigimg.io.WriteStream.initMemory(&write_buffer);
+    try pcx.PCX.writeImage(allocator, &write_stream, image, .{ .pcx = .{} });
+    const written_len = write_stream.writer().end;
+
+    var read_stream = zigimg.io.ReadStream.initMemory(write_buffer[0..written_len]);
+    var pcx_file = pcx.PCX{};
+    const pixels = try pcx_file.read(allocator, &read_stream);
+    defer pixels.deinit(allocator);
+
+    try helpers.expectEqSlice(u8, pixels.indexed8.indices, image.pixels.indexed8.indices);
+    for (image.pixels.indexed8.palette, 0..) |entry, i| {
+        try helpers.expectEq(pixels.indexed8.palette[i].r, entry.r);
+        try helpers.expectEq(pixels.indexed8.palette[i].g, entry.g);
+        try helpers.expectEq(pixels.indexed8.palette[i].b, entry.b);
+    }
+}
+
 test "Write PCX rgb24 (odd width)" {
     const image_file_name = "zigimg_pcx_bpp24_odd.pcx";
 
