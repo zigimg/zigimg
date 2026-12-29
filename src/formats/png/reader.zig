@@ -802,12 +802,7 @@ pub const TrnsProcessor = struct {
                     .grayscale16 => {
                         var destination = std.mem.bytesAsSlice(u16, data.dest_row);
                         while (pixel_pos + 1 < destination.len) : (pixel_pos += pixel_stride) {
-                            // work around broken saturating arithmetic on wasm https://github.com/llvm/llvm-project/issues/58557
-                            if (!isWasm) {
-                                destination[pixel_pos + 1] = (data.dest_row[pixel_pos] ^ gray_alpha) *| 65535;
-                            } else {
-                                destination[pixel_pos + 1] = (data.dest_row[pixel_pos] ^ gray_alpha) * 65535;
-                            }
+                            destination[pixel_pos + 1] = if (destination[pixel_pos] == gray_alpha) 0 else 65535;
                         }
                         return .grayscale16Alpha;
                     },
