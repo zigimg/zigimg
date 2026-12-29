@@ -211,7 +211,6 @@ pub const TIFF = struct {
 
     pub fn readStrips(self: *TIFF, allocator: std.mem.Allocator, read_stream: *io.ReadStream, pixel_storage: *color.PixelStorage) Image.ReadError!void {
         const bitmap = &self.bitmap;
-        const total_strips = (bitmap.image_height + bitmap.rows_per_strip - 1) / bitmap.rows_per_strip;
         const byte_counts_array = bitmap.strip_byte_counts.?;
         const offsets_array = bitmap.strip_offsets.?;
         const image_width = bitmap.image_width;
@@ -220,6 +219,7 @@ pub const TIFF = struct {
         const photometric_interpretation = bitmap.photometric_interpretation;
         const predictor = bitmap.predictor;
         const compression = bitmap.compression;
+        const total_strips = std.math.divCeil(u32, image_height, rows_per_strip) catch return Image.ReadError.InvalidData;
         const row_remainder = image_height % rows_per_strip;
         // Note: not sure why but row_per_strip may be bigger than the image_height
         const last_strip_row_count = if (image_height > rows_per_strip and row_remainder > 0) row_remainder else rows_per_strip;
