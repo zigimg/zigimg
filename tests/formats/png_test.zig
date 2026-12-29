@@ -908,6 +908,74 @@ test "png: Write rgba64 format" {
     }
 }
 
+test "png: read an interlaced image taller than 248 pixels" {
+    const width = 8;
+    const height = 300;
+    const start_x = [7]usize{ 0, 4, 0, 2, 0, 1, 0 };
+    const start_y = [7]usize{ 0, 0, 4, 0, 2, 0, 1 };
+    const x_increment = [7]usize{ 8, 8, 4, 4, 2, 2, 1 };
+    const y_increment = [7]usize{ 8, 8, 8, 4, 4, 2, 2 };
+
+    // Every row of a pass is prefixed by its filter type
+    var raw_data: std.ArrayList(u8) = .empty;
+    defer raw_data.deinit(helpers.zigimg_test_allocator);
+    for (0..7) |pass| {
+        var y = start_y[pass];
+        while (y < height) : (y += y_increment[pass]) {
+            try raw_data.append(helpers.zigimg_test_allocator, 0);
+
+            var x = start_x[pass];
+            while (x < width) : (x += x_increment[pass]) {
+                try raw_data.append(helpers.zigimg_test_allocator, @truncate(y * 3 + x));
+            }
+        }
+    }
+
+    var file_data = std.Io.Writer.Allocating.init(helpers.zigimg_test_allocator);
+    defer file_data.deinit();
+    const writer = &file_data.writer;
+
+    try writer.writeAll("\x89PNG\r\n\x1a\n");
+    // 8-bit grayscale, Adam7 interlacing
+    try writePngChunk(writer, "IHDR", &.{ 0, 0, 0, width, 0, 0, height >> 8, height & 0xff, 8, 0, 0, 0, 1 });
+
+    // zlib stream with a single stored block
+    const length: u16 = @intCast(raw_data.items.len);
+    var zlib_data: std.ArrayList(u8) = .empty;
+    defer zlib_data.deinit(helpers.zigimg_test_allocator);
+    try zlib_data.appendSlice(helpers.zigimg_test_allocator, &.{ 0x78, 0x01, 0x01 });
+    try zlib_data.appendSlice(helpers.zigimg_test_allocator, &std.mem.toBytes(std.mem.nativeToLittle(u16, length)));
+    try zlib_data.appendSlice(helpers.zigimg_test_allocator, &std.mem.toBytes(std.mem.nativeToLittle(u16, ~length)));
+    try zlib_data.appendSlice(helpers.zigimg_test_allocator, raw_data.items);
+    try zlib_data.appendSlice(helpers.zigimg_test_allocator, &std.mem.toBytes(std.mem.nativeToBig(u32, std.hash.Adler32.hash(raw_data.items))));
+    try writePngChunk(writer, "IDAT", zlib_data.items);
+    try writePngChunk(writer, "IEND", "");
+
+    var read_stream = zigimg.io.ReadStream.initMemory(file_data.written());
+
+    var default_options = png.DefaultOptions.init(.{});
+    var image = try png.load(&read_stream, helpers.zigimg_test_allocator, default_options.get());
+    defer image.deinit(helpers.zigimg_test_allocator);
+
+    try helpers.expectEq(image.height, height);
+    for (0..height) |y| {
+        for (0..width) |x| {
+            try helpers.expectEq(image.pixels.grayscale8[y * width + x].value, @as(u8, @truncate(y * 3 + x)));
+        }
+    }
+}
+
+fn writePngChunk(writer: *std.Io.Writer, name: *const [4]u8, data: []const u8) !void {
+    try writer.writeInt(u32, @intCast(data.len), .big);
+    try writer.writeAll(name);
+    try writer.writeAll(data);
+
+    var crc = std.hash.Crc32.init();
+    crc.update(name);
+    crc.update(data);
+    try writer.writeInt(u32, crc.final(), .big);
+}
+
 test "png: Official Test Suite" {
     try testWithDir(helpers.fixtures_path ++ "png/", true);
 }

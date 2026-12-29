@@ -439,7 +439,7 @@ fn readAllData(
             const deinterlace_stride = xinc[pass] * pixel_stride;
             @memset(prev_row, 0);
             const destx = start_x[pass] * pixel_stride;
-            var desty = start_y[pass];
+            var desty: usize = start_y[pass];
             var y: u32 = 0;
             while (y < pass_height[pass]) : (y += 1) {
                 decompress_reader.readSliceAll(current_row[filter_stride - 1 .. pass_length]) catch |err| switch (err) {
