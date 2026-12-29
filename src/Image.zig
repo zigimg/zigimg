@@ -229,10 +229,8 @@ pub fn dupe(self: Image, allocator: std.mem.Allocator) !Image {
     var result: Image = .{
         .width = self.width,
         .height = self.height,
-        .pixels = try color.PixelStorage.init(allocator, std.meta.activeTag(self.pixels), self.width * self.height),
+        .pixels = try dupePixels(allocator, self.pixels),
     };
-
-    @memcpy(result.pixels.asBytes(), self.pixels.asConstBytes());
 
     result.animation.frames = try .initCapacity(allocator, self.animation.frames.items.len);
     result.animation.loop_count = self.animation.loop_count;
@@ -242,11 +240,24 @@ pub fn dupe(self: Image, allocator: std.mem.Allocator) !Image {
         if (index == 0) {
             dupe_frame.pixels = result.pixels;
         } else {
-            dupe_frame.pixels = try color.PixelStorage.init(allocator, std.meta.activeTag(self_frame.pixels), result.pixels.len());
-            @memcpy(dupe_frame.pixels.asBytes(), self_frame.pixels.asConstBytes());
+            dupe_frame.pixels = try dupePixels(allocator, self_frame.pixels);
         }
 
         try result.animation.frames.append(allocator, dupe_frame);
+    }
+
+    return result;
+}
+
+fn dupePixels(allocator: std.mem.Allocator, pixels: color.PixelStorage) !color.PixelStorage {
+    var result = try color.PixelStorage.init(allocator, std.meta.activeTag(pixels), pixels.len());
+
+    @memcpy(result.asBytes(), pixels.asConstBytes());
+
+    // asBytes() only covers the indices of the indexed formats
+    if (pixels.getPalette()) |source_palette| {
+        result.resizePalette(source_palette.len);
+        @memcpy(result.getPalette().?, source_palette);
     }
 
     return result;
