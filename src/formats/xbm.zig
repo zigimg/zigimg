@@ -145,7 +145,9 @@ pub const XBM = struct {
         var byte_list = std.array_list.Managed(u8).init(allocator);
         defer byte_list.deinit();
 
-        const expected_bytes = (pixel_count + 7) / 8;
+        //  Every row starts on a new byte
+        const row_bytes = (@as(usize, self.width) + 7) / 8;
+        const expected_bytes = row_bytes * self.height;
         try byte_list.ensureTotalCapacity(expected_bytes);
 
         if (have_first_pixel_line) {
@@ -164,12 +166,13 @@ pub const XBM = struct {
         //  --- Decode bits into pixel indices ---
         //  XBM stores pixels LSB-first: the least-significant bit of the byte is the left-most pixel.
         const bytes_slice = byte_list.items;
-        var idx: usize = 0;
-        while (idx < pixel_count) : (idx += 1) {
-            const byte_val = bytes_slice[idx / 8];
-            const bit_pos: u3 = @intCast(idx & 7); // LSB -> leftmost
-            const bit: u1 = @intCast((byte_val >> bit_pos) & 1);
-            pixels.indexed1.indices[idx] = bit;
+        for (0..self.height) |y| {
+            for (0..self.width) |x| {
+                const byte_val = bytes_slice[y * row_bytes + x / 8];
+                const bit_pos: u3 = @intCast(x & 7); // LSB -> leftmost
+                const bit: u1 = @intCast((byte_val >> bit_pos) & 1);
+                pixels.indexed1.indices[y * self.width + x] = bit;
+            }
         }
 
         return pixels;

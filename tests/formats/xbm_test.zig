@@ -106,16 +106,38 @@ test "XBM: decode 4x4 pattern" {
     try helpers.expectEq(the_xbm.height, 4);
 
     // Check that pixels match the pattern (LSB-first):
-    // Based on test failure, the actual pattern is:
+    // Each row is padded to a full byte, the high bits are unused
     // Row 1: 1111 (0x0F)
-    // Row 2: 0000 (0x0F)
-    // Row 3: 1111 (0xF0)
+    // Row 2: 1111 (0x0F)
+    // Row 3: 0000 (0xF0)
     // Row 4: 0000 (0xF0)
     const expected_pixels = [_]u1{
         1, 1, 1, 1, // Row 1
-        0, 0, 0, 0, // Row 2
-        1, 1, 1, 1, // Row 3
+        1, 1, 1, 1, // Row 2
+        0, 0, 0, 0, // Row 3
         0, 0, 0, 0, // Row 4
+    };
+    try helpers.expectEqSlice(u1, pixels.indexed1.indices, &expected_pixels);
+}
+
+test "XBM: rows wider than a byte are padded" {
+    const file_data =
+        "#define test_width 10\n" ++
+        "#define test_height 2\n" ++
+        "static unsigned char test_bits[] = {\n" ++
+        "  0x01, 0x02, 0x80, 0x01\n" ++
+        "};\n";
+
+    var read_stream = zigimg.io.ReadStream.initMemory(file_data);
+
+    var the_xbm = xbm.XBM{};
+
+    const pixels = try the_xbm.read(helpers.zigimg_test_allocator, &read_stream);
+    defer pixels.deinit(helpers.zigimg_test_allocator);
+
+    const expected_pixels = [_]u1{
+        1, 0, 0, 0, 0, 0, 0, 0, 0, 1, // Row 1
+        0, 0, 0, 0, 0, 0, 0, 1, 1, 0, // Row 2
     };
     try helpers.expectEqSlice(u1, pixels.indexed1.indices, &expected_pixels);
 }
