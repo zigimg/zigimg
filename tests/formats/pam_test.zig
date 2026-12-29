@@ -285,9 +285,21 @@ test "reads rgba pam with maxval 65535" {
 
     try std.testing.expectEqual(@as(usize, 4), image.pixels.len());
     try helpers.expectEqSlice(zigimg.color.Rgba64, image.pixels.rgba64, &[4]zigimg.color.Rgba64{
-        .{ .r = 25185, .g = 25699, .b = 26213, .a = 26727 },
-        .{ .r = 27241, .g = 27755, .b = 28269, .a = 28783 },
-        .{ .r = 29297, .g = 29811, .b = 30325, .a = 30839 },
-        .{ .r = 31353, .g = 31867, .b = 32381, .a = 49791 },
+        .{ .r = 24930, .g = 25444, .b = 25958, .a = 26472 },
+        .{ .r = 26986, .g = 27500, .b = 28014, .a = 28528 },
+        .{ .r = 29042, .g = 29556, .b = 30070, .a = 30584 },
+        .{ .r = 31098, .g = 31612, .b = 32126, .a = 32706 },
     });
+}
+
+test "writes 16-bit components with the most significant byte first" {
+    var image = try zigimg.Image.create(helpers.zigimg_test_allocator, 2, 1, .grayscale16);
+    defer image.deinit(helpers.zigimg_test_allocator);
+    image.pixels.grayscale16[0].value = 0x0102;
+    image.pixels.grayscale16[1].value = 0xfffe;
+
+    var write_buffer: [128]u8 = undefined;
+    const written = try image.writeToMemory(helpers.zigimg_test_allocator, write_buffer[0..], .{ .pam = .{} });
+
+    try std.testing.expect(std.mem.endsWith(u8, written, "ENDHDR\n\x01\x02\xff\xfe"));
 }
