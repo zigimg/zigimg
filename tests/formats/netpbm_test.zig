@@ -612,3 +612,33 @@ test "Trying to write a grayscale or true color Netbpm with a 1-bit grayscale pi
         try std.testing.expectError(zigimg.Image.WriteError.Unsupported, write_error);
     }
 }
+
+fn testReadPgm(file_data: []const u8) !zigimg.color.PixelStorage {
+    var read_stream = zigimg.io.ReadStream.initMemory(file_data);
+
+    var pgm_file = netpbm.PGM{};
+    return pgm_file.read(helpers.zigimg_test_allocator, &read_stream);
+}
+
+test "PGM samples are scaled by the maximum value" {
+    for ([_][]const u8{ "P2\n3 1\n15\n0 3 15\n", "P5\n3 1\n15\n\x00\x03\x0f" }) |file_data| {
+        const pixels = try testReadPgm(file_data);
+        defer pixels.deinit(helpers.zigimg_test_allocator);
+
+        try helpers.expectEqSlice(u8, pixels.asConstBytes(), &.{ 0, 51, 255 });
+    }
+
+    for ([_][]const u8{ "P2\n3 1\n4095\n0 273 4095\n", "P5\n3 1\n4095\n\x00\x00\x01\x11\x0f\xff" }) |file_data| {
+        const pixels = try testReadPgm(file_data);
+        defer pixels.deinit(helpers.zigimg_test_allocator);
+
+        try helpers.expectEq(pixels.grayscale16[0].value, 0);
+        try helpers.expectEq(pixels.grayscale16[1].value, 4369);
+        try helpers.expectEq(pixels.grayscale16[2].value, 65535);
+    }
+}
+
+test "PGM with an invalid maximum value" {
+    try std.testing.expectError(zigimg.Image.ReadError.InvalidData, testReadPgm("P2\n1 1\n0\n0\n"));
+    try std.testing.expectError(zigimg.Image.ReadError.InvalidData, testReadPgm("P2\n1 1\n65536\n0\n"));
+}
