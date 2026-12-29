@@ -414,10 +414,10 @@ pub const PAM = struct {
                         .value = try mapValue(u8, try reader.takeByte(), @as(u8, @intCast(header.maxval)), std.math.maxInt(u8)),
                         .alpha = try mapValue(u8, try reader.takeByte(), @as(u8, @intCast(header.maxval)), std.math.maxInt(u8)),
                     },
-                    .grayscale16 => |g| g[offset + column].value = try mapValue(u16, try reader.takeInt(u16, .little), header.maxval, std.math.maxInt(u16)),
+                    .grayscale16 => |g| g[offset + column].value = try mapValue(u16, try reader.takeInt(u16, .big), header.maxval, std.math.maxInt(u16)),
                     .grayscale16Alpha => |g| g[offset + column] = .{
-                        .value = try mapValue(u16, try reader.takeInt(u16, .little), header.maxval, std.math.maxInt(u16)),
-                        .alpha = try mapValue(u16, try reader.takeInt(u16, .little), header.maxval, std.math.maxInt(u16)),
+                        .value = try mapValue(u16, try reader.takeInt(u16, .big), header.maxval, std.math.maxInt(u16)),
+                        .alpha = try mapValue(u16, try reader.takeInt(u16, .big), header.maxval, std.math.maxInt(u16)),
                     },
                     .rgb24 => |x| x[offset + column] = .{
                         .r = try mapValue(u8, try reader.takeByte(), @as(u8, @intCast(header.maxval)), std.math.maxInt(u8)),
@@ -431,15 +431,15 @@ pub const PAM = struct {
                         .a = try mapValue(u8, try reader.takeByte(), @as(u8, @intCast(header.maxval)), std.math.maxInt(u8)),
                     },
                     .rgb48 => |x| x[offset + column] = .{
-                        .r = try mapValue(u16, try reader.takeInt(u16, .little), header.maxval, std.math.maxInt(u16)),
-                        .g = try mapValue(u16, try reader.takeInt(u16, .little), header.maxval, std.math.maxInt(u16)),
-                        .b = try mapValue(u16, try reader.takeInt(u16, .little), header.maxval, std.math.maxInt(u16)),
+                        .r = try mapValue(u16, try reader.takeInt(u16, .big), header.maxval, std.math.maxInt(u16)),
+                        .g = try mapValue(u16, try reader.takeInt(u16, .big), header.maxval, std.math.maxInt(u16)),
+                        .b = try mapValue(u16, try reader.takeInt(u16, .big), header.maxval, std.math.maxInt(u16)),
                     },
                     .rgba64 => |x| x[offset + column] = .{
-                        .r = try mapValue(u16, try reader.takeInt(u16, .little), header.maxval, std.math.maxInt(u16)),
-                        .g = try mapValue(u16, try reader.takeInt(u16, .little), header.maxval, std.math.maxInt(u16)),
-                        .b = try mapValue(u16, try reader.takeInt(u16, .little), header.maxval, std.math.maxInt(u16)),
-                        .a = try mapValue(u16, try reader.takeInt(u16, .little), header.maxval, std.math.maxInt(u16)),
+                        .r = try mapValue(u16, try reader.takeInt(u16, .big), header.maxval, std.math.maxInt(u16)),
+                        .g = try mapValue(u16, try reader.takeInt(u16, .big), header.maxval, std.math.maxInt(u16)),
+                        .b = try mapValue(u16, try reader.takeInt(u16, .big), header.maxval, std.math.maxInt(u16)),
+                        .a = try mapValue(u16, try reader.takeInt(u16, .big), header.maxval, std.math.maxInt(u16)),
                     },
                     else => unreachable,
                 }
@@ -502,14 +502,14 @@ pub const PAM = struct {
                     .grayscale1 => |x| try writer.writeByte(x[offset + column].value),
                     .grayscale4 => |x| try writer.writeByte(x[offset + column].value),
                     .grayscale8 => |x| try writer.writeByte(x[offset + column].value),
-                    .grayscale16 => |x| try writer.writeInt(u16, x[offset + column].value, .little),
+                    .grayscale16 => |x| try writer.writeInt(u16, x[offset + column].value, .big),
                     .grayscale8Alpha => |x| {
                         try writer.writeByte(x[offset + column].value);
                         try writer.writeByte(x[offset + column].alpha);
                     },
                     .grayscale16Alpha => |x| {
-                        try writer.writeInt(u16, x[offset + column].value, .little);
-                        try writer.writeInt(u16, x[offset + column].alpha, .little);
+                        try writer.writeInt(u16, x[offset + column].value, .big);
+                        try writer.writeInt(u16, x[offset + column].alpha, .big);
                     },
                     .bgr555 => |x| {
                         try writer.writeByte(x[offset + column].r);
@@ -544,15 +544,15 @@ pub const PAM = struct {
                         try writer.writeByte(x[offset + column].a);
                     },
                     .rgb48 => |x| {
-                        try writer.writeInt(u16, x[offset + column].r, .little);
-                        try writer.writeInt(u16, x[offset + column].g, .little);
-                        try writer.writeInt(u16, x[offset + column].b, .little);
+                        try writer.writeInt(u16, x[offset + column].r, .big);
+                        try writer.writeInt(u16, x[offset + column].g, .big);
+                        try writer.writeInt(u16, x[offset + column].b, .big);
                     },
                     .rgba64 => |x| {
-                        try writer.writeInt(u16, x[offset + column].r, .little);
-                        try writer.writeInt(u16, x[offset + column].g, .little);
-                        try writer.writeInt(u16, x[offset + column].b, .little);
-                        try writer.writeInt(u16, x[offset + column].a, .little);
+                        try writer.writeInt(u16, x[offset + column].r, .big);
+                        try writer.writeInt(u16, x[offset + column].g, .big);
+                        try writer.writeInt(u16, x[offset + column].b, .big);
+                        try writer.writeInt(u16, x[offset + column].a, .big);
                     },
                     else => unreachable, // can't happen, already handled in fromImage
                 }
