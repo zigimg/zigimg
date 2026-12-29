@@ -161,11 +161,16 @@ const RLEFastEncoder = struct {
 
         var total_similar_count: usize = 0;
 
-        var current_byte: u8 = 0;
+        var current_byte: u8 = source_data[0];
 
         while (index < source_data.len and (index + LengthToCheck) <= source_data.len) {
-            // Read current byte
-            current_byte = source_data[index];
+            // The run accumulated from the previous full chunks ends here if the value changes
+            if (source_data[index] != current_byte) {
+                try flushRLE(writer, current_byte, total_similar_count);
+
+                current_byte = source_data[index];
+                total_similar_count = 0;
+            }
 
             const current_byte_splatted: VectorType = @splat(current_byte);
             const compare_chunk = simd.load(u8, source_data[index..], VectorType, 0);
@@ -232,6 +237,22 @@ test "PCX RLE Fast encoder should encore more than 63 bytes similar" {
     const uncompressed_data = first_uncompressed_part ++ second_uncompresse_part;
 
     const compressed_data = [_]u8{ 0xFF, 0x45, 0x45, 0x45, 0xC4, 0x1 };
+
+    var writer_alloc = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer writer_alloc.deinit();
+
+    try RLEFastEncoder.encode(uncompressed_data[0..], &writer_alloc.writer);
+
+    try std.testing.expectEqualSlices(u8, compressed_data[0..], writer_alloc.written());
+}
+
+test "PCX RLE Fast encoder should not lose a run ending on a chunk boundary" {
+    const first_uncompressed_part: [16]u8 = @splat(0x45);
+    const second_uncompressed_part: [16]u8 = @splat(0x12);
+    const third_uncompressed_part = [_]u8{ 0x1, 0x1, 0x1, 0x1 };
+    const uncompressed_data = first_uncompressed_part ++ second_uncompressed_part ++ third_uncompressed_part;
+
+    const compressed_data = [_]u8{ 0xD0, 0x45, 0xD0, 0x12, 0xC4, 0x1 };
 
     var writer_alloc = std.Io.Writer.Allocating.init(std.testing.allocator);
     defer writer_alloc.deinit();
