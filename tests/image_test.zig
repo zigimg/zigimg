@@ -820,3 +820,30 @@ test "Image.dupe()" {
     try helpers.expectEq(duped_image.animation.frames.items[1].pixels.rgb24[6], Colors(color.Rgb24).Green);
     try helpers.expectEq(duped_image.animation.frames.items[1].pixels.rgb24[7], Colors(color.Rgb24).Red);
 }
+
+test "Image.dupe() copies the palette of indexed images" {
+    var image = try Image.create(helpers.zigimg_test_allocator, 2, 1, .indexed8);
+    defer image.deinit(helpers.zigimg_test_allocator);
+
+    image.pixels.resizePalette(2);
+    image.pixels.indexed8.palette[0] = Colors(color.Rgba32).Red;
+    image.pixels.indexed8.palette[1] = Colors(color.Rgba32).Blue;
+    image.pixels.indexed8.indices[0] = 1;
+    image.pixels.indexed8.indices[1] = 0;
+
+    try image.animation.frames.append(helpers.zigimg_test_allocator, .{ .duration = 1, .pixels = image.pixels });
+
+    var frame1_pixels = try color.PixelStorage.init(helpers.zigimg_test_allocator, .indexed8, 2);
+    frame1_pixels.resizePalette(1);
+    frame1_pixels.indexed8.palette[0] = Colors(color.Rgba32).Green;
+    @memset(frame1_pixels.indexed8.indices, 0);
+    try image.animation.frames.append(helpers.zigimg_test_allocator, .{ .duration = 1, .pixels = frame1_pixels });
+
+    var duped_image = try image.dupe(helpers.zigimg_test_allocator);
+    defer duped_image.deinit(helpers.zigimg_test_allocator);
+
+    try std.testing.expect(duped_image.pixels.indexed8.palette.ptr != image.pixels.indexed8.palette.ptr);
+    try helpers.expectEqSlice(color.Rgba32, duped_image.pixels.indexed8.palette, &.{ Colors(color.Rgba32).Red, Colors(color.Rgba32).Blue });
+    try helpers.expectEqSlice(u8, duped_image.pixels.indexed8.indices, &.{ 1, 0 });
+    try helpers.expectEqSlice(color.Rgba32, duped_image.animation.frames.items[1].pixels.indexed8.palette, &.{Colors(color.Rgba32).Green});
+}
