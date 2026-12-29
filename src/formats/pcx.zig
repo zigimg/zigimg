@@ -364,9 +364,9 @@ pub const PCX = struct {
             },
         }
 
-        pcx.header.stride = @trunc((@as(f32, @floatFromInt(image.width)) / 8.0) * @as(f32, pcx.header.bpp));
-        // Add one if the result is a odd number
-        pcx.header.stride += (pcx.header.stride & 0x1);
+        // A row takes a whole number of bytes, padded to an even count
+        const row_size = std.mem.alignForward(usize, (image.width * pcx.header.bpp + 7) / 8, 2);
+        pcx.header.stride = std.math.cast(u16, row_size) orelse return Image.WriteError.Unsupported;
 
         try pcx.write(write_stream, image.pixels);
     }
@@ -598,63 +598,34 @@ pub const PCX = struct {
     }
 
     fn writeIndexed1(self: *const PCX, writer: *std.Io.Writer, indexed: color.IndexedStorage1) Image.WriteError!void {
-        var rle_encoder = RLEStreamEncoder{};
-
-        const image_width = self.width();
-        const image_height = self.height();
-
-        const is_even = ((image_width & 0x1) == 0);
-
-        for (0..image_height) |y| {
-            const stride = y * image_width;
-
-            var current_byte: u8 = 0;
-
-            for (0..image_width) |x| {
-                const pixel = indexed.indices[stride + x];
-
-                const bit = @as(u3, @intCast(7 - (x % 8)));
-
-                current_byte |= @as(u8, pixel) << bit;
-                if (bit == 0) {
-                    try rle_encoder.encodeByte(writer, current_byte);
-                    current_byte = 0;
-                }
-            }
-
-            if (!is_even) {
-                try rle_encoder.encodeByte(writer, current_byte);
-            }
-        }
-
-        try rle_encoder.flush(writer);
+        try self.writePackedRows(u1, writer, indexed.indices);
     }
 
     fn writeIndexed4(self: *const PCX, writer: *std.Io.Writer, indexed: color.IndexedStorage4) Image.WriteError!void {
+        try self.writePackedRows(u4, writer, indexed.indices);
+    }
+
+    // Write rows of `stride` bytes, the first pixel is in the most significant bits
+    fn writePackedRows(self: *const PCX, comptime IndexType: type, writer: *std.Io.Writer, indices: []const IndexType) Image.WriteError!void {
+        const pixels_per_byte = 8 / @bitSizeOf(IndexType);
+
         var rle_encoder = RLEStreamEncoder{};
 
         const image_width = self.width();
-        const image_height = self.height();
 
-        const is_even = ((image_width & 0x1) == 0);
+        for (0..self.height()) |y| {
+            const row = indices[y * image_width ..][0..image_width];
 
-        var current_byte: u8 = 0;
+            for (0..self.header.stride) |byte_index| {
+                var current_byte: u8 = 0;
 
-        for (0..image_height) |y| {
-            const stride = y * image_width;
+                for (0..pixels_per_byte) |pixel_index| {
+                    const x = byte_index * pixels_per_byte + pixel_index;
+                    const pixel: u8 = if (x < image_width) row[x] else 0;
 
-            for (0..image_width) |x| {
-                const pixel = indexed.indices[stride + x];
-
-                if ((x & 0x1) == 0x1) {
-                    current_byte |= pixel;
-                    try rle_encoder.encodeByte(writer, current_byte);
-                } else {
-                    current_byte = @as(u8, pixel) << 4;
+                    current_byte = (current_byte << @bitSizeOf(IndexType)) | pixel;
                 }
-            }
 
-            if (!is_even) {
                 try rle_encoder.encodeByte(writer, current_byte);
             }
         }

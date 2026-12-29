@@ -705,3 +705,37 @@ test "Write PCX rgb24 (even width)" {
         try helpers.expectEq(pixels.rgb24[index].b, rainbow_test.pixels.rgb24[index].b);
     }
 }
+
+fn testIndexedRoundTrip(comptime pixel_format: zigimg.PixelFormat, width: usize) !void {
+    const field_name = @tagName(pixel_format);
+
+    var image = try zigimg.Image.create(helpers.zigimg_test_allocator, width, 3, pixel_format);
+    defer image.deinit(helpers.zigimg_test_allocator);
+
+    const indices = @field(image.pixels, field_name).indices;
+    for (indices, 0..) |*index, i| {
+        index.* = @truncate(i * 7 / 3);
+    }
+
+    var write_buffer: [1024]u8 = undefined;
+    const written = try image.writeToMemory(helpers.zigimg_test_allocator, write_buffer[0..], .{ .pcx = .{} });
+
+    var read_stream = zigimg.io.ReadStream.initMemory(written);
+
+    var pcx_file = pcx.PCX{};
+    const pixels = try pcx_file.read(helpers.zigimg_test_allocator, &read_stream);
+    defer pixels.deinit(helpers.zigimg_test_allocator);
+
+    const bits_per_row = width * pcx_file.header.bpp;
+    try std.testing.expect(@as(usize, pcx_file.header.stride) * 8 >= bits_per_row);
+    try helpers.expectEq(pcx_file.header.stride % 2, 0);
+
+    try std.testing.expectEqualSlices(@TypeOf(indices[0]), indices, @field(pixels, field_name).indices);
+}
+
+test "Write PCX indexed1 and indexed4 with any width" {
+    for (1..40) |width| {
+        try testIndexedRoundTrip(.indexed1, width);
+        try testIndexedRoundTrip(.indexed4, width);
+    }
+}
