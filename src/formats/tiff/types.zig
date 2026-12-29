@@ -258,8 +258,16 @@ pub const TagField = extern struct {
 
         // the offset is enough to hold the data so
         // the offset already holds the data
-        if (self.data_count == 1) {
-            long_data[0] = self.data_offset;
+        if (byte_size <= @sizeOf(u32)) {
+            var inline_data: [@sizeOf(u32)]u8 = undefined;
+            std.mem.writeInt(u32, &inline_data, self.data_offset, endianess);
+
+            for (long_data, 0..) |*value, index| {
+                value.* = if (self.data_type == @backingInt(TagType.short))
+                    std.mem.readInt(u16, inline_data[index * 2 ..][0..2], endianess)
+                else
+                    self.data_offset;
+            }
             return long_data;
         }
 
