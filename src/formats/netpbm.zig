@@ -67,6 +67,9 @@ fn parseHeader(reader: *std.Io.Reader) Image.ReadError!Header {
     header.height = try parseNumber(reader, read_buffer[0..]);
     if (header.format != .bitmap) {
         header.max_value = try parseNumber(reader, read_buffer[0..]);
+        if (header.max_value == 0 or header.max_value > std.math.maxInt(u16)) {
+            return Image.ReadError.InvalidData;
+        }
     }
 
     return header;
@@ -158,11 +161,14 @@ fn loadAsciiBitmap(header: Header, data: []color.Grayscale1, reader: *std.Io.Rea
     }
 }
 
+/// Scale a sample from 0...max_value to the whole range of T
+fn scaleValue(comptime T: type, value: usize, max_value: usize) T {
+    return @intCast(@as(u64, std.math.maxInt(T)) * @min(value, max_value) / max_value);
+}
+
 fn readLinearizedValue(reader: *std.Io.Reader, max_value: usize) Image.ReadError!u8 {
-    return if (max_value > 255)
-        @truncate(255 * @as(usize, try reader.takeInt(u16, .big)) / max_value)
-    else
-        @truncate(255 * @as(usize, try reader.takeByte()) / max_value);
+    const value: usize = if (max_value > 255) try reader.takeInt(u16, .big) else try reader.takeByte();
+    return scaleValue(u8, value, max_value);
 }
 
 fn loadBinaryGraymap(header: Header, pixels: *color.PixelStorage, reader: *std.Io.Reader) Image.ReadError!void {
@@ -174,7 +180,7 @@ fn loadBinaryGraymap(header: Header, pixels: *color.PixelStorage, reader: *std.I
         }
     } else {
         while (data_index < data_end) : (data_index += 1) {
-            pixels.grayscale16[data_index] = color.Grayscale16{ .value = try reader.takeInt(u16, .big) };
+            pixels.grayscale16[data_index] = color.Grayscale16{ .value = scaleValue(u16, try reader.takeInt(u16, .big), header.max_value) };
         }
     }
 }
@@ -187,11 +193,11 @@ fn loadAsciiGraymap(header: Header, pixels: *color.PixelStorage, reader: *std.Io
 
     if (header.max_value <= 255) {
         while (data_index < data_end) : (data_index += 1) {
-            pixels.grayscale8[data_index] = color.Grayscale8{ .value = @truncate(try parseNumber(reader, read_buffer[0..])) };
+            pixels.grayscale8[data_index] = color.Grayscale8{ .value = scaleValue(u8, try parseNumber(reader, read_buffer[0..]), header.max_value) };
         }
     } else {
         while (data_index < data_end) : (data_index += 1) {
-            pixels.grayscale16[data_index] = color.Grayscale16{ .value = @truncate(try parseNumber(reader, read_buffer[0..])) };
+            pixels.grayscale16[data_index] = color.Grayscale16{ .value = scaleValue(u16, try parseNumber(reader, read_buffer[0..]), header.max_value) };
         }
     }
 }
